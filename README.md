@@ -108,12 +108,19 @@ This project uses Contentful as a headless CMS. The content model includes:
   - instructions (Rich Text) - General instructions
   - steps (Text, multiple) - Step-by-step instructions list
   - preparationSteps (Rich Text) - Detailed preparation instructions
-  - ingredientsCollection (Reference to Ingredients, multiple)
+  - recipeIngredients (References to Recipe ingredient, multiple) - Per-recipe amount and unit. The page uses these lines when the list contains any.
+  - ingredients (References to Ingredients, multiple) - Legacy list, used when recipeIngredients is empty.
 
-- **Ingredients**: Content type for recipe ingredients
-  - name (Text)
+- **Recipe ingredient**: One ingredient line on a recipe, so the same food item can be used in several recipes with different amounts. Add these lines to the recipe's recipeIngredients field.
+  - label (Text) - Display name in the editor, for example "2 dl maitoa"
+  - ingredient (Reference to Ingredients)
   - quantity (Text)
-  - unit (Text)
+  - unit (Text) - One value chosen from a predefined list
+
+- **Ingredients**: Shared food item
+  - name (Text)
+  - quantity (Text) - Legacy amount, still read when a recipe has no recipe ingredient lines
+  - unit (Text) - Legacy unit
   - image (Media)
 
 ### GraphQL Query Optimization

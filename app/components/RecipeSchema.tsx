@@ -7,13 +7,11 @@ interface RecipeSchemaProps {
     };
     preparationTime?: string;
     difficultyLevel?: string;
-    ingredientsCollection?: {
-      items: Array<{
-        name: string;
-        quantity?: string;
-        unit?: string;
-      }>;
-    };
+    ingredients?: Array<{
+      name: string;
+      quantity?: string;
+      unit?: string;
+    }>;
     steps?: string[];
     category?: string;
   };
@@ -30,7 +28,7 @@ export function RecipeSchema({ recipe }: RecipeSchemaProps) {
     "recipeCategory": recipe.category || "",
     "recipeCuisine": "Suomalainen",
     "prepTime": recipe.preparationTime ? `PT${recipe.preparationTime}` : undefined,
-    "recipeIngredient": recipe.ingredientsCollection?.items.map(
+    "recipeIngredient": recipe.ingredients?.map(
       (ingredient) =>
         `${ingredient.quantity || ""} ${ingredient.unit || ""} ${ingredient.name}`.trim()
     ) || [],

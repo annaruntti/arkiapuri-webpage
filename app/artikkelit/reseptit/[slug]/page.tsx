@@ -31,9 +31,7 @@ export async function generateMetadata({
     };
   }
 
-  const ingredients = recipe.ingredientsCollection?.items
-    .map((i) => i.name)
-    .join(", ");
+  const ingredients = recipe.ingredients?.map((i) => i.name).join(", ");
 
   return {
     title: `${recipe.title} - Arkiapuri Reseptit`,
@@ -195,35 +193,34 @@ export default async function RecipePage({ params }: PageProps) {
             )}
 
             {/* Ingredients Section */}
-            {recipe.ingredientsCollection &&
-              recipe.ingredientsCollection.items.length > 0 && (
-                <div className="mb-12 p-6 bg-gray-50 rounded-lg">
-                  <h2 className="text-2xl font-bold mb-4">Ainekset</h2>
-                  <ul className="space-y-2">
-                    {recipe.ingredientsCollection.items.map((ingredient) => (
-                      <li
-                        key={ingredient.sys.id}
-                        className="flex items-center gap-3"
-                      >
-                        {ingredient.image && (
-                          <ContentfulImage
-                            src={ingredient.image.url}
-                            alt={ingredient.name}
-                            width={32}
-                            height={32}
-                            className="w-8 h-8 rounded-full object-cover"
-                          />
-                        )}
-                        <span>
-                          {ingredient.quantity && `${ingredient.quantity} `}
-                          {ingredient.unit && `${ingredient.unit} `}
-                          {ingredient.name}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
+            {recipe.ingredients && recipe.ingredients.length > 0 && (
+              <div className="mb-12 p-6 bg-gray-50 rounded-lg">
+                <h2 className="text-2xl font-bold mb-4">Ainekset</h2>
+                <ul className="space-y-2">
+                  {recipe.ingredients.map((ingredient) => (
+                    <li
+                      key={ingredient.id}
+                      className="flex items-center gap-3"
+                    >
+                      {ingredient.image && (
+                        <ContentfulImage
+                          src={ingredient.image.url}
+                          alt={ingredient.name}
+                          width={32}
+                          height={32}
+                          className="w-8 h-8 rounded-full object-cover"
+                        />
+                      )}
+                      <span>
+                        {ingredient.quantity && `${ingredient.quantity} `}
+                        {ingredient.unit && `${ingredient.unit} `}
+                        {ingredient.name}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {/* Steps List */}
             {recipe.steps && recipe.steps.length > 0 && (

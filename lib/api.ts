@@ -1,8 +1,11 @@
 import {
+  ContentfulIngredient,
   ContentfulPost,
   ContentfulPage,
   ContentfulRecipe,
+  ContentfulRecipeIngredient,
   ContentfulResponse,
+  RecipeIngredientLine,
 } from "./types";
 
 /* Post GraphQL fields */
@@ -68,9 +71,12 @@ const RECIPE_GRAPHQL_FIELDS = `
   }
 `;
 
-/* Recipe GraphQL fields with full details */
+/* Recipe GraphQL fields with full details.
+   recipeIngredients references RecipeIngredient lines.
+   ingredients is the legacy Ingredients list used when a recipe has no lines. */
 
-const RECIPE_GRAPHQL_FIELDS_FULL = `
+/* Legacy fields: no recipeIngredientsCollection (unsupported in older spaces). */
+const RECIPE_GRAPHQL_FIELDS_LEGACY = `
   sys {
     id
   }
@@ -149,6 +155,42 @@ const RECIPE_GRAPHQL_FIELDS_FULL = `
     }
   }
 `;
+
+const RECIPE_INGREDIENTS_COLLECTION_FIELDS = `
+  recipeIngredientsCollection(limit: 20) {
+    items {
+      sys {
+        id
+      }
+      quantity
+      unit
+      ingredient {
+        name
+        image {
+          url
+          description
+        }
+      }
+    }
+  }
+`;
+
+/* Full fields: legacy + recipe ingredient lines when the content model supports them. */
+const RECIPE_GRAPHQL_FIELDS_FULL = RECIPE_GRAPHQL_FIELDS_LEGACY.replace(
+  "  ingredientsCollection(limit: 20) {",
+  `${RECIPE_INGREDIENTS_COLLECTION_FIELDS.trim()}\n  ingredientsCollection(limit: 20) {`
+);
+
+function graphQLErrors(response: unknown): string[] {
+  if (!response || typeof response !== "object" || !("errors" in response)) {
+    return [];
+  }
+  const errors = (response as { errors?: Array<{ message?: string }> }).errors;
+  if (!Array.isArray(errors)) {
+    return [];
+  }
+  return errors.map((error) => error.message || "Unknown GraphQL error");
+}
 
 async function fetchGraphQL<T>(
   query: string,
@@ -342,6 +384,51 @@ export async function getAllPages(
 
 /* Recipe functions */
 
+function legacyIngredientLine(
+  ingredient: ContentfulIngredient
+): RecipeIngredientLine {
+  return {
+    id: ingredient.sys.id,
+    name: ingredient.name,
+    quantity: ingredient.quantity,
+    unit: ingredient.unit,
+    image: ingredient.image,
+  };
+}
+
+function recipeIngredientLine(
+  line: ContentfulRecipeIngredient
+): RecipeIngredientLine | null {
+  if (!line.ingredient?.name) {
+    return null;
+  }
+
+  return {
+    id: line.sys.id,
+    name: line.ingredient.name,
+    quantity: line.quantity,
+    unit: line.unit,
+    image: line.ingredient.image,
+  };
+}
+
+export function normalizeRecipeIngredients(
+  recipe: ContentfulRecipe
+): RecipeIngredientLine[] {
+  const recipeLines = (recipe.recipeIngredientsCollection?.items ?? [])
+    .filter((line): line is ContentfulRecipeIngredient => line != null)
+    .map(recipeIngredientLine)
+    .filter((line): line is RecipeIngredientLine => line != null);
+
+  if (recipeLines.length > 0) {
+    return recipeLines;
+  }
+
+  return (recipe.ingredientsCollection?.items ?? [])
+    .filter((ingredient): ingredient is ContentfulIngredient => ingredient != null)
+    .map(legacyIngredientLine);
+}
+
 function extractRecipe(
   fetchResponse: ContentfulResponse<ContentfulRecipe>
 ): ContentfulRecipe | null {
@@ -412,24 +499,43 @@ export async function getRecipeAndMoreRecipes(
 
   // If we found a recipe, fetch its full details
   if (recipe && recipe.sys?.id) {
-    const entry = await fetchGraphQL<ContentfulRecipe>(
-      `query {
-        recipes(id: "${recipe.sys.id}", preview: ${
-        preview ? "true" : "false"
-      }) {
-          ${RECIPE_GRAPHQL_FIELDS_FULL}
+    const recipeId = recipe.sys.id;
+    const recipeQuery = (fields: string) => `query {
+        recipes(id: "${recipeId}", preview: ${
+          preview ? "true" : "false"
+        }) {
+          ${fields}
         }
-      }`,
-      preview
-    );
-    const fullRecipe = entry?.data
+      }`;
+    let entry: ContentfulResponse<ContentfulRecipe>;
+    try {
+      entry = await fetchGraphQL<ContentfulRecipe>(
+        recipeQuery(RECIPE_GRAPHQL_FIELDS_FULL),
+        preview
+      );
+      if (graphQLErrors(entry).length > 0) {
+        throw new Error(graphQLErrors(entry).join(" "));
+      }
+    } catch {
+      entry = await fetchGraphQL<ContentfulRecipe>(
+        recipeQuery(RECIPE_GRAPHQL_FIELDS_LEGACY),
+        preview
+      );
+    }
+    const fetchedRecipe = (
+      entry?.data as { recipes?: ContentfulRecipe } | undefined
+    )?.recipes;
+    const fullRecipe = fetchedRecipe
       ? {
-          ...(entry.data as { recipes: ContentfulRecipe }).recipes,
+          ...fetchedRecipe,
           slug: recipe.slug,
         }
       : recipe;
     return {
-      recipe: fullRecipe,
+      recipe: {
+        ...fullRecipe,
+        ingredients: normalizeRecipeIngredients(fullRecipe),
+      },
       moreRecipes,
     };
   }

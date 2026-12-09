@@ -89,6 +89,32 @@ export interface ContentfulIngredient {
   unit?: string;
 }
 
+export interface RecipeIngredientLine {
+  id: string;
+  name: string;
+  quantity?: string;
+  unit?: string;
+  image?: {
+    url: string;
+    description?: string;
+  };
+}
+
+export interface ContentfulRecipeIngredient {
+  sys: {
+    id: string;
+  };
+  quantity?: string;
+  unit?: string;
+  ingredient?: {
+    name: string;
+    image?: {
+      url: string;
+      description?: string;
+    };
+  } | null;
+}
+
 export interface ContentfulRecipe {
   sys?: {
     id: string;
@@ -138,8 +164,12 @@ export interface ContentfulRecipe {
       };
     };
   };
+  ingredients?: RecipeIngredientLine[];
+  recipeIngredientsCollection?: {
+    items: Array<ContentfulRecipeIngredient | null>;
+  };
   ingredientsCollection?: {
-    items: ContentfulIngredient[];
+    items: Array<ContentfulIngredient | null>;
   };
   preparationSteps?: {
     json: Document;
